@@ -1,6 +1,6 @@
 # Chai ☕
 
-An autonomous personal AI assistant and engineering cockpit for Linux and macOS, featuring a modern **ChatGPT/Claude-style Web UI & Mobile PWA (Chai-T)** alongside a native **Telegram Bot**, powered by local LLMs (**Ollama**), **Faster-Whisper STT**, and **Google Antigravity (`agy`)**.
+An autonomous personal AI assistant and engineering cockpit for Linux, macOS, and Windows, featuring a modern **ChatGPT/Claude-style Web UI & Mobile PWA (Chai-T)** alongside a native **Telegram Bot**, powered by local LLMs (**Ollama: Qwen 3.5 4B & 2B**), **Faster-Whisper STT**, and **Google Antigravity (`agy`)**.
 
 Chai allows you to manage software repositories, dispatch agentic coding tasks with persistent session continuation, monitor real-time host telemetry, compile professional styled PDF reports, query local git histories with zero hallucinations, and converse via voice or text—from your desktop browser, mobile phone (over local Wi-Fi PWA), or Telegram.
 
@@ -9,15 +9,30 @@ Chai allows you to manage software repositories, dispatch agentic coding tasks w
 ## 🌟 Key Capabilities
 
 ### 💻 Chai-T Multi-Session Web Interface & Mobile PWA
-- **Modern Responsive Web UI**: Built with Next.js 16, React 19, Lucide Icons, and vanilla CSS variables matching modern Claude / ChatGPT dark styling.
-- **Progressive Web App (PWA)**: Includes an offline service worker and web manifest. Installable as a standalone app on iOS, Android, macOS, and Linux.
+- **Modern Responsive Web UI**: Built with Next.js 16.4.6, React 19, Lucide Icons, and vanilla CSS variables matching modern Claude / ChatGPT dark styling.
+- **Progressive Web App (PWA)**: Includes an offline service worker and web manifest. Installable as a standalone app on iOS, Android, macOS, Windows, and Linux directly from the browser.
 - **Mobile Access over Local Wi-Fi**: Automatically discovers your local LAN IP on launch. Open `http://<LOCAL_IP>:3000` on your phone to code and talk with Chai from anywhere on your home or office network.
 - **Real-Time SSE Streaming**: Server-Sent Events (`/api/chat/stream`) stream live agent thoughts, tool execution statuses, and replies to the interface in real time.
 - **In-Browser Voice Memos**: Tap the microphone button in the browser to record voice notes using the MediaRecorder API, with automatic offline transcription powered by local Faster-Whisper (`/api/audio/transcribe`).
 - **Multi-Session Chat Management**: Create new chats, rename threads, delete conversations, auto-title sessions from initial prompts, and search conversation history.
 - **Interactive Workspace Switcher Modal**: Browse discovered projects in `PROJECTS_ROOT`, inspect tech stacks, and switch active repositories with a single click.
-- **Live Host Diagnostics & Telemetry Modal**: Live-polling dashboard showing CPU usage, RAM utilization, disk space, Ollama connectivity, active models, and Antigravity process status.
+- **Live UI Control Center (`SystemModal`)**:
+  - **Overview**: Real-time CPU, RAM, and Disk telemetry, active local model configuration, and Ollama connection status.
+  - **In-Browser Diagnostics Suite**: One-click execution of the 7-subsystem test suite directly inside the modal with visual PASS, WARN, and FAIL badges.
+  - **Live Logs Viewer**: Real-time log inspector streaming backend output (`data/logs/chai.log`) without opening a terminal.
+  - **Antigravity Controller**: Live tracking of running `agy` PID, active prompt, duration, and an emergency **"Stop / Kill Active Task"** button.
 - **Rich Code & Document Cards**: GitHub Flavored Markdown (GFM) rendering with code syntax highlighting, one-click clipboard copy, and download cards for generated `.pdf` and `.docx` artifacts.
+
+### 🧠 Dedicated Local LLM Architecture (Qwen 3.5 Tiering)
+Chai enforces a strict, cost-effective, and low-latency local model architecture:
+- **Lighter Tasks (Memory Retrieval, Pronoun Resolution, Triage)**: Handled by `qwen3.5:2b` (with automatic fallback to `qwen3.5:4b` when 2b is not installed) for sub-150ms resolution of ambiguous follow-ups (*"fix it"*, *"why did that happen?"*, *"retry the error"*).
+- **Heavier Tasks (Conversational Chat, Task Synthesis, Document Generation)**: Handled by `qwen3.5:4b` via local Ollama with automatic thought token separation.
+- **Agentic Coding & Deep Tool Work**: Dispatched directly to Google Antigravity (`agy`) in headless mode with live streaming callbacks directly to the UI.
+
+### 🚀 Universal Zero-Terminal Launcher (`launcher.py`)
+- **Zero Terminal Dependency**: Launches the backend core and Next.js web server as detached background processes, verifies port availability, and automatically opens [http://localhost:3000](http://localhost:3000) in your default browser.
+- **Cross-Platform**: Operates uniformly across Linux, macOS, and Windows with zero platform-specific batch scripts.
+- **Headless In-UI Antigravity**: Antigravity runs headless (`AGY_SPAWN_TERMINAL=false`) by default, streaming actions directly into the Web UI rather than spawning external terminal emulator windows.
 
 ### 🤖 Native Telegram Bot (Remote & Headless)
 - **Zero Open Ports**: Pure Python asynchronous client (`python-telegram-bot` v21+) operating via long-polling. No port forwarding, reverse proxies, webhooks, or public URLs required.
@@ -27,25 +42,13 @@ Chai allows you to manage software repositories, dispatch agentic coding tasks w
 
 ### 💻 Antigravity CLI (`agy`) Runner & Session Continuer
 - **Persistent Session Continuation**: Associates the Antigravity conversation UUID (`agy_conversation_id`) with each chat session in SQLite. When you ask follow-up coding questions, `agy` continues the active conversation thread rather than restarting from scratch.
-- **Grounded Task Synthesis**: Synthesizes structured developer prompts without AI hallucinations.
-- **Visible Interactive TUI**: When running on a graphical desktop (`DISPLAY` or `WAYLAND_DISPLAY`), Chai can spawn a visible terminal emulator (e.g. `gnome-terminal`, `xterm`) running `agy` in native interactive TUI mode (`AGY_UI_MODE=interactive`), allowing you to observe tool calls live.
-- **Headless Fallback**: Streams output to centralized logs with real-time progress callbacks and emergency process kill controls (`/debug agy kill`).
+- **Dynamic Binary Discovery**: Automatically detects `agy` in your `PATH`, `~/.gemini/bin/agy`, or `~/.local/bin/agy` across platforms.
+- **Live Stream & Process Tracking**: Streams execution logs directly into the Web UI SSE stream and diagnostics dashboard.
 
 ### 📄 Automatic Document Detection & Delivery (`FileDetector`)
 - **Automatic Document Capture**: When Antigravity or compiler tools generate or edit `.pdf` or `.docx` files, Chai snapshots the filesystem before and after execution, extracts file paths from the output text, and delivers the files.
 - **Dual Delivery**: Uploads documents directly to Telegram as native file attachments and provides instant download cards in the Chai-T Web UI.
 - **Instant Document Fetching**: Retrieve documents (*"send me the pdf"*, *"return me the docx"*, *"send report.pdf"*) in < 0.1ms via Tier-0 fast-path without invoking LLM inference.
-
-### ⚡ Multi-Tier Ultra-Low-Latency Triage Engine
-- **Tier 0 (< 0.1ms)**: Deterministic regex and rule-based fast-path for chit-chat greetings, workspace switching, git inspection, document downloads, and direct code actions.
-- **Tier 1 (< 150ms)**: Ultra-fast micro-classifier powered by a lightweight local model (`qwen2.5:0.5b`) to categorize ambiguous requests.
-- **Tier 2 / Conversational**: Grounded single-pass conversational chat via the primary dispatcher model (`gemma4:12b` or custom model).
-
-### 🧠 Smart Hierarchical Memory Management
-- **Active Working Memory**: Maintains recent conversational turns within the active session.
-- **Episodic Sessions**: Automatically seals sessions upon configurable inactivity timeouts (`MEMORY_SESSION_TIMEOUT_MINUTES`, default 30 min) or workspace switches, generating structured episodic summaries.
-- **Durable Long-Term Facts**: Persist technical preferences and facts using `/remember <fact>` and prune them with `/forget <id|keyword>`. Relevant facts are automatically injected into developer prompts.
-- **Dedicated Memory & Context Agent (`MemoryAgent`)**: Employs a local micro-agent (`qwen2.5:0.5b`) to resolve conversational follow-ups and ambiguous pronouns (*"fix it"*, *"why did that happen?"*, *"retry the error"*) in under 150ms before delegating.
 
 ### 🔍 Instant Zero-Hallucination Git Inspector (`RepoInspector`)
 - Zero-overhead (< 10ms) local git inspector that resolves natural language repository mentions (e.g. *"what was the last commit on chai?"*, *"show git status"*, *"list my repos"*).
@@ -100,12 +103,13 @@ Chai allows you to manage software repositories, dispatch agentic coding tasks w
                                ┌──────────────────────────────────────┴────────┐
                                ▼                                               ▼
                 ┌──────────────────────────────┐                ┌──────────────────────────────┐
-                │       Ollama Local LLM       │                │      Antigravity Runner      │
-                │ (gemma4:12b / qwen2.5:0.5b)  │                │          (`agy` CLI)         │
-                └──────────────┬───────────────┘                │ • Session Continuation       │
-                               │                                │ • Visible Interactive TUI    │
-                               ▼                                │ • Headless Stream & Tracking │
-                ┌──────────────────────────────┐                └──────────────────────────────┘
+                │       Ollama Local LLMs      │                │      Antigravity Runner      │
+                │ • qwen3.5:2b (Memory/Triage) │                │          (`agy` CLI)         │
+                │ • qwen3.5:4b (Chat/Synthesis)│                │ • Session Continuation       │
+                └──────────────┬───────────────┘                │ • Headless Live Stream       │
+                               │                                │ • UI Emergency Kill Switch   │
+                               ▼                                └──────────────────────────────┘
+                ┌──────────────────────────────┐
                 │     ReportLab Compiler       │
                 │   (Styled Academic PDFs)     │
                 └──────────────────────────────┘
@@ -117,19 +121,20 @@ Chai allows you to manage software repositories, dispatch agentic coding tasks w
 
 ### 1. Prerequisites
 
-- **OS**: Linux (Ubuntu, Debian, Fedora, Arch) or macOS
-- **Python**: 3.10+
+- **OS**: Linux, macOS, or Windows
+- **Python**: 3.10+ (Python 3.11 recommended)
 - **Node.js**: 18+ and npm (for the Next.js Chai-T Web UI)
 - **[Ollama](https://ollama.com/)** running locally:
   ```bash
   ollama serve
   ```
-  Pull the primary model and the micro triage/memory model:
+  Pull the local models:
   ```bash
-  ollama pull gemma4:12b
-  ollama pull qwen2.5:0.5b
+  ollama pull qwen3.5:4b
+  ollama pull qwen3.5:2b
   ```
-- **[Antigravity CLI (`agy`)](https://github.com/google/antigravity)** installed and in your `PATH` (or configured via `AGY_BINARY`).
+  *(Note: If only `qwen3.5:4b` is available, Chai automatically falls back to 4B for memory retrieval as well).*
+- **[Antigravity CLI (`agy`)](https://github.com/google/antigravity)** installed and in your `PATH` or home directories.
 - *(Optional for Telegram)*: A bot token from [@BotFather](https://t.me/BotFather).
 
 ---
@@ -161,21 +166,21 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-Edit `.env` and adjust to your environment:
+Default configuration in `.env`:
 
 ```env
 # Telegram Bot Configuration (Optional if using Web UI exclusively)
-TELEGRAM_BOT_TOKEN=123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ
-# Restrict bot to your Telegram user ID (from @userinfobot):
-TELEGRAM_ALLOWED_USERS=123456789
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ALLOWED_USERS=
 
 # Network Ports
 PYTHON_WEBHOOK_PORT=5055
 
-# Ollama & Models
+# Ollama & Local Models
 OLLAMA_HOST=http://127.0.0.1:11434
-DISPATCHER_MODEL=gemma4:12b
-MEMORY_RESOLVER_MODEL=qwen2.5:0.5b
+DISPATCHER_MODEL=qwen3.5:4b
+MEMORY_RESOLVER_MODEL=qwen3.5:4b
+TASK_SYNTHESIZER_MODEL=qwen3.5:4b
 MEMORY_SESSION_TIMEOUT_MINUTES=30
 MEMORY_AUTO_SUMMARIZE=true
 
@@ -183,15 +188,11 @@ MEMORY_AUTO_SUMMARIZE=true
 WHISPER_MODEL_SIZE=base.en
 WHISPER_DEVICE=cpu
 
-# Antigravity CLI & Projects
-AGY_BINARY=/home/imad/.local/bin/agy
-AGY_SPAWN_TERMINAL=true
-AGY_TERMINAL_EMULATOR=gnome-terminal
-AGY_UI_MODE=interactive
-PROJECTS_ROOT=/home/imad/projects
-
-# Diagnostics
-DEBUG_MODE=false
+# Antigravity CLI & UI Execution
+AGY_BINARY=
+AGY_SPAWN_TERMINAL=false
+AGY_UI_MODE=print
+PROJECTS_ROOT=
 ```
 
 ---
@@ -209,46 +210,48 @@ Expected output:
 ============================================================
 🔬 CHAI ASSISTANT SYSTEM DIAGNOSTICS & TEST SUITE
 ============================================================
-1. Testing SQLite Database & State...    [PASS]
-2. Testing Ollama & Local Model...        [PASS]
-3. Testing Whisper Speech-to-Text Engine... [PASS]
-4. Testing PDF Compilation Engine...      [PASS]
-5. Testing Antigravity CLI...             [PASS]
-6. Testing Telegram Bot Interface...      [PASS]
-7. Testing DebugRouter In-Chat Suite...   [PASS]
+• Database:         [PASS] (Active workspace: 'chai')
+• Ollama LLM:       [PASS] (qwen3.5:4b online)
+• Whisper Engine:   [PASS] (base.en on cpu)
+• PDF Compiler:     [PASS] (ReportLab compiled successfully)
+• Antigravity CLI:  [PASS] (v1.5.13 verified)
+• Telegram Bot:     [PASS] (Optional when using Web UI)
+• Debug Router:     [PASS] (5/5 debug commands validated)
 ============================================================
-Completed 7 diagnostic checks: 7/7 successful.
+📊 SUMMARY: 7/7 checks passed.
+============================================================
 ```
 
 ---
 
-### 5. Launch Chai
+### 5. Launch Chai (Zero Terminal Mode)
 
-Run the unified start script:
+To start Chai and automatically open the UI in your default browser:
+
+```bash
+python3 launcher.py
+```
+
+Or run the background script:
 
 ```bash
 ./run.sh
 ```
 
-Or run with Next.js development hot-reloading:
-
-```bash
-./run.sh --dev
-```
-
 Terminal output:
 ```text
 ===============================================================
-☕ CHAI MULTI-SESSION AI PLATFORM (CHATGPT-STYLE PWA)
+☕ CHAI MULTI-SESSION AI PLATFORM (WEB & PWA)
 ===============================================================
-💻 Host Laptop:    http://localhost:3000
+💻 Host UI:        http://localhost:3000
 📱 Mobile (Wi-Fi): http://192.168.1.50:3000
 ⚙️ Backend Core:   http://127.0.0.1:5055
 ===============================================================
 ```
 
-- **Desktop Browser**: Open [http://localhost:3000](http://localhost:3000)
-- **Mobile Device**: Open `http://<YOUR_LOCAL_IP>:3000` while connected to the same Wi-Fi network. Tap **Add to Home Screen** to install as a standalone PWA.
+- **Desktop Browser**: Automatically launches at [http://localhost:3000](http://localhost:3000).
+- **Desktop App (PWA)**: Click **Install Chai** in the browser's address bar for an independent native app window.
+- **Mobile Device**: Open `http://<YOUR_LOCAL_IP>:3000` while connected to the same Wi-Fi network. Tap **Add to Home Screen** to install as a mobile PWA.
 - **Telegram**: Search for your bot username on Telegram and send `/start`.
 
 ---
@@ -260,7 +263,7 @@ Terminal output:
 | **New Chat** | Click **+ New Chat** in the sidebar to start an isolated conversation thread. |
 | **Session Continuation** | Consecutive coding prompts in the same chat session continue the existing Antigravity conversation thread without losing state. |
 | **Workspace Modal** | Click the workspace button in the sidebar or top banner to view and switch between repositories found in `PROJECTS_ROOT`. |
-| **Diagnostics Modal** | Click the activity icon or status pill to view real-time host telemetry (CPU %, RAM, disk, Ollama status, Antigravity PID). |
+| **Control Center Modal** | Click the activity icon to open the complete system dashboard: host telemetry, in-browser diagnostics runner, live log stream, and Antigravity process stop/kill control. |
 | **Voice Dictation** | Click the microphone button in the composer to record audio directly from your browser. Click again to stop; Whisper transcribes the audio into the input field automatically. |
 | **Code Block Copy** | Code snippets rendered in markdown feature language tags and a 1-click clipboard copy button. |
 | **File Downloads** | Generated `.pdf` and `.docx` files render as download cards with direct file download links (`/api/files/download?path=...`). |
@@ -291,53 +294,6 @@ Terminal output:
 
 ---
 
-## 💡 Usage Scenarios & Natural Language Examples
-
-### 1. Interactive Coding with Antigravity
-Chai detects coding, debugging, refactoring, and terminal intents and dispatches them to `agy` inside the active workspace:
-- *"Fix the failing test in tests/test_memory.py"*
-- *"Run pytest and resolve any failures"*
-- *"Add docstrings and type annotations to core/dispatcher.py"*
-- Follow-ups in the same session (e.g. *"Now add tests for the error cases"*) continue the active Antigravity conversation thread without resetting context.
-- If `AGY_SPAWN_TERMINAL=true` and a desktop display is active, a terminal window opens on your screen rendering `agy`'s interactive TUI.
-
-### 2. Automatic Document Delivery
-Whenever Antigravity or the PDF compiler creates or updates documentation:
-- *"Export the architecture diagram and documentation as a PDF"*
-- *"Convert README.md into a styled docx"*
-- Chai automatically detects the new `.pdf` or `.docx` file and delivers it:
-  - **On Telegram**: Sent directly as a downloadable document attachment.
-  - **On Web UI**: Rendered as an interactive download card.
-- You can also request existing documents: *"Send me the latest report.pdf"* (<0.1ms retrieval).
-
-### 3. Zero-Hallucination Git Inspection
-Ask about any local repository in natural language; Chai's `RepoInspector` intercepts the request and queries Git directly:
-- *"What was the last commit on chai?"*
-- *"Show git status for the current repo"*
-- *"List recent commits on my backend project"*
-- *"What projects do I have?"*
-
-### 4. Smart Follow-ups & Pronoun Resolution
-The dedicated `MemoryAgent` links conversational pronouns and references across turns:
-- **User**: *"Run the test suite."*
-- **Chai**: *"Ran 14 tests, 1 failed in test_auth.py: line 42 assertion error."*
-- **User**: *"Fix it."* ➔ Resolved to: *"Fix the failed test in test_auth.py: line 42 assertion error"*
-- **User**: *"Why did that happen?"* ➔ Resolved to context of the test failure.
-
-### 5. Hands-Free Voice Notes
-Send a voice memo from your mobile Telegram app or tap the microphone in the Web UI:
-1. Chai transcribes the audio locally using Faster-Whisper.
-2. The transcription is displayed or echoed back.
-3. The command is synthesized and executed automatically.
-
-### 6. Styled Academic & Technical PDFs
-Ask Chai to generate or revise structured academic reports:
-- *"Write an assignment on the Raft Consensus Algorithm with architecture, state transitions, and leader election"*
-- *"Revise the assignment to include a comparison table with Paxos"*
-- Chai generates a multi-section document, compiles it using ReportLab, and sends the `.pdf` to your chat.
-
----
-
 ## 🔌 REST & SSE Web API Reference
 
 The backend exposes an asynchronous REST and Server-Sent Events API on port `5055` (proxied by Next.js at `/api/chai/*`):
@@ -345,8 +301,10 @@ The backend exposes an asynchronous REST and Server-Sent Events API on port `505
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/health` | Health check endpoint returning uptime and service states |
-| `GET` | `/debug/state` | System telemetry JSON (CPU %, RAM, disk space, Ollama, Antigravity) |
-| `GET` | `/debug/logs?n=50` | Stream recent plain-text log entries |
+| `GET` | `/api/debug/state` | System telemetry JSON (CPU %, RAM, disk space, Ollama, Antigravity, active models) |
+| `GET` | `/api/debug/logs?n=100` | Fetch recent log lines for in-UI display |
+| `POST` | `/api/agy/kill` | Terminate active Antigravity CLI process directly from UI |
+| `POST` | `/api/diagnostics/run` | Execute the 7-subsystem diagnostic suite asynchronously and return results to UI |
 | `GET` | `/api/sessions` | List all conversation sessions ordered by last activity |
 | `POST` | `/api/sessions` | Create a new conversation session (`{"title": "...", "workspace": "..."}`) |
 | `GET` | `/api/sessions/{session_id}` | Retrieve session details and message history |
@@ -365,13 +323,14 @@ The backend exposes an asynchronous REST and Server-Sent Events API on port `505
 
 ```
 chai/
-├── config.py                  # Central configuration & environment variables
+├── config.py                  # Central configuration & cross-platform environment variables
+├── launcher.py                # Universal zero-terminal background launcher
 ├── main.py                    # Unified daemon: HTTP API, Web API, and Telegram bot
 ├── requirements.txt           # Python backend dependencies
-├── run.sh                     # Unified startup script (LAN detection, backend & web UI)
+├── run.sh                     # Cross-platform startup script (socket IP detection & cleanup)
 ├── .env.example               # Template environment configuration
 ├── core/
-│   ├── agy_runner.py          # Antigravity CLI runner (interactive TUI / headless & continuation)
+│   ├── agy_runner.py          # Antigravity CLI runner (headless stream & continuation)
 │   ├── context_engine.py      # Grounded developer persona & autonomous task synthesis
 │   ├── db.py                  # SQLModel database models & SQLite WAL configuration
 │   ├── debug_router.py        # Diagnostic suite (/status, /ping, /debug, etc.)
@@ -379,7 +338,7 @@ chai/
 │   ├── file_detector.py       # Automatic .pdf/.docx detection, snapshotting & delivery
 │   ├── logger.py              # Centralized rotating file and console logging
 │   ├── memory.py              # Hierarchical memory manager (Working, Episodic, Durable)
-│   ├── memory_agent.py        # Micro-agent (Qwen 0.5B) for pronoun resolution & summarization
+│   ├── memory_agent.py        # Micro-agent (Qwen 2B/4B) for pronoun resolution & summarization
 │   ├── pdf_compiler.py        # ReportLab styled PDF report generator
 │   ├── repo_inspector.py      # Zero-overhead local git & workspace inspector
 │   ├── telegram_bot.py        # Telegram client, in-place status tracker, command handlers
@@ -387,17 +346,17 @@ chai/
 │   ├── triage.py              # Multi-tier low-latency intent classifier (Tier 0 & Tier 1)
 │   ├── web_api.py             # REST & SSE Web API routes for Chai-T Web UI
 │   └── workspace_manager.py   # Workspace context tracking & project discovery
-├── web/                       # Chai-T Next.js Web Interface & Mobile PWA
+├── web/                       # Chai-T Next.js Web Interface & Mobile PWA (v16.4.6)
 │   ├── app/                   # Next.js App Router (layout, page, global styling)
 │   ├── components/            # React UI components:
 │   │   ├── Composer.tsx       # Message input, keyboard shortcuts & voice recording
 │   │   ├── MessageList.tsx    # Markdown rendering, code highlighting & copy buttons
 │   │   ├── Sidebar.tsx        # Multi-session navigation, search & modals
-│   │   ├── SystemModal.tsx    # Live host diagnostics & telemetry modal
+│   │   ├── SystemModal.tsx    # UI Control Center: telemetry, diagnostics runner & live logs
 │   │   └── WorkspaceModal.tsx # Project repository switcher modal
 │   ├── public/                # PWA manifest, service worker (sw.js), icons & SVGs
 │   ├── next.config.ts         # Next.js API rewrite proxy to Python backend (:5055)
-│   ├── package.json           # Next.js, React 19, Lucide, remark-gfm dependencies
+│   ├── package.json           # Next.js 16.4.6, React 19, Lucide, remark-gfm dependencies
 │   └── tsconfig.json          # TypeScript configuration
 ├── data/                      # Local SQLite database, artifacts, voice notes, logs (gitignored)
 │   ├── assistant.db           # SQLite database
@@ -420,16 +379,16 @@ chai/
 | `TELEGRAM_ALLOWED_USERS` | *Empty* | Comma-separated list of allowed numeric Telegram user IDs (from [@userinfobot](https://t.me/userinfobot)) |
 | `PYTHON_WEBHOOK_PORT` | `5055` | Port for the local aiohttp REST & SSE backend API server |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | URL of the local Ollama API server |
-| `DISPATCHER_MODEL` | `gemma4:12b` | Primary Ollama LLM for general conversation and task synthesis |
-| `MEMORY_RESOLVER_MODEL` | `qwen2.5:0.5b` | Lightweight Ollama model for rapid (<150ms) pronoun resolution & triage |
+| `DISPATCHER_MODEL` | `qwen3.5:4b` | Primary Ollama LLM for general conversation, task synthesis, and assignments |
+| `MEMORY_RESOLVER_MODEL` | `qwen3.5:4b` | Lightweight Ollama model (`qwen3.5:2b` target with auto-fallback to `4b`) for rapid pronoun resolution & triage |
+| `TASK_SYNTHESIZER_MODEL` | `qwen3.5:4b` | Ollama model used to synthesize user prompts into concise Antigravity instructions |
 | `MEMORY_SESSION_TIMEOUT_MINUTES` | `30` | Minutes of user inactivity before an active session is auto-sealed and summarized |
 | `MEMORY_AUTO_SUMMARIZE` | `true` | Enables background LLM generation of episodic session titles and summaries |
 | `WHISPER_MODEL_SIZE` | `base.en` | Faster-Whisper model tag (`tiny.en`, `base.en`, `small.en`, `medium.en`) |
 | `WHISPER_DEVICE` | `cpu` | Inference device for Whisper (`cpu` or `cuda`) |
-| `AGY_BINARY` | `~/.local/bin/agy` | Absolute path to the Antigravity CLI executable |
-| `AGY_SPAWN_TERMINAL` | `true` | Whether to launch a visible GUI terminal window on screen when a desktop display is available |
-| `AGY_TERMINAL_EMULATOR` | `gnome-terminal`| Preferred terminal emulator (`gnome-terminal`, `xterm`, `x-terminal-emulator`) |
-| `AGY_UI_MODE` | `interactive` | Antigravity UI mode: `interactive` (live TUI) or `headless` (subcommand output) |
+| `AGY_BINARY` | *Auto-detected* | Path to Antigravity CLI (auto-discovers in PATH, `~/.gemini/bin/agy`, or `~/.local/bin/agy`) |
+| `AGY_SPAWN_TERMINAL` | `false` | Whether to launch a visible GUI terminal window (set to `false` for seamless in-UI streaming) |
+| `AGY_UI_MODE` | `print` | Antigravity output mode (`print` for headless stream capture, `interactive` for TUI) |
 | `PROJECTS_ROOT` | `~/projects` | Parent directory scanned for software projects and repositories |
 | `DEBUG_MODE` | `false` | Enable verbose execution timing on responses by default |
 
