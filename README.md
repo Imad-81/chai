@@ -142,12 +142,12 @@ Chai enforces a strict, cost-effective, and low-latency local model architecture
 ### 2. Clone and Setup Environment
 
 ```bash
-git clone git@github.com:Imad-81/chai.git
+git clone https://github.com/Imad-81/chai.git
 cd chai
 
 # 1. Setup Python virtual environment & backend dependencies
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # 2. Setup Web UI dependencies
@@ -232,10 +232,13 @@ To start Chai and automatically open the UI in your default browser:
 python3 launcher.py
 ```
 
-Or run the background script:
+Pass `--foreground` to keep both services attached to the current terminal (press `Ctrl+C` to stop them cleanly).
+
+Or run the shell script (pass `--dev` to run Next.js in development mode):
 
 ```bash
-./run.sh
+./run.sh        # Production build & start
+./run.sh --dev  # Development server mode
 ```
 
 Terminal output:
@@ -316,6 +319,9 @@ The backend exposes an asynchronous REST and Server-Sent Events API on port `505
 | `GET` | `/api/workspaces` | List discovered project directories and active workspace |
 | `POST` | `/api/workspaces/select` | Switch active workspace repository (`{"workspace": "..."}`) |
 | `GET` | `/api/files/download?path=...` | Download generated PDF reports and document artifacts |
+| `GET` | `/debug/state` | Direct backend JSON diagnostic snapshot (no `/api` prefix) |
+| `GET` | `/debug/logs?n=50` | Direct backend plain-text log tail (default: 50 lines) |
+| `POST` | `/webhook` | Legacy webhook endpoint preserved for the archived WhatsApp bridge |
 
 ---
 
@@ -352,12 +358,13 @@ chai/
 │   │   ├── Composer.tsx       # Message input, keyboard shortcuts & voice recording
 │   │   ├── MessageList.tsx    # Markdown rendering, code highlighting & copy buttons
 │   │   ├── Sidebar.tsx        # Multi-session navigation, search & modals
-│   │   ├── SystemModal.tsx    # UI Control Center: telemetry, diagnostics runner & live logs
+│   │   ├── SystemModal.tsx    # UI Control Center: telemetry, diagnostics, live logs & agy kill
 │   │   └── WorkspaceModal.tsx # Project repository switcher modal
 │   ├── public/                # PWA manifest, service worker (sw.js), icons & SVGs
 │   ├── next.config.ts         # Next.js API rewrite proxy to Python backend (:5055)
 │   ├── package.json           # Next.js 16.4.6, React 19, Lucide, remark-gfm dependencies
 │   └── tsconfig.json          # TypeScript configuration
+├── bridge/                    # Legacy Node.js Baileys WhatsApp bridge copy
 ├── data/                      # Local SQLite database, artifacts, voice notes, logs (gitignored)
 │   ├── assistant.db           # SQLite database
 │   ├── artifacts/             # Generated PDF documents
@@ -378,6 +385,8 @@ chai/
 | `TELEGRAM_BOT_TOKEN` | *None* | HTTP API Token from [@BotFather](https://t.me/BotFather) (optional if using Web UI only) |
 | `TELEGRAM_ALLOWED_USERS` | *Empty* | Comma-separated list of allowed numeric Telegram user IDs (from [@userinfobot](https://t.me/userinfobot)) |
 | `PYTHON_WEBHOOK_PORT` | `5055` | Port for the local aiohttp REST & SSE backend API server |
+| `BRIDGE_PORT` | `5056` | Port reserved for the legacy/archived WhatsApp bridge |
+| `DATABASE_URL` | `sqlite:///.../data/assistant.db` | SQLAlchemy/SQLModel database connection URL |
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | URL of the local Ollama API server |
 | `DISPATCHER_MODEL` | `qwen3.5:4b` | Primary Ollama LLM for general conversation, task synthesis, and assignments |
 | `MEMORY_RESOLVER_MODEL` | `qwen3.5:4b` | Lightweight Ollama model (`qwen3.5:2b` target with auto-fallback to `4b`) for rapid pronoun resolution & triage |
@@ -388,9 +397,11 @@ chai/
 | `WHISPER_DEVICE` | `cpu` | Inference device for Whisper (`cpu` or `cuda`) |
 | `AGY_BINARY` | *Auto-detected* | Path to Antigravity CLI (auto-discovers in PATH, `~/.gemini/bin/agy`, or `~/.local/bin/agy`) |
 | `AGY_SPAWN_TERMINAL` | `false` | Whether to launch a visible GUI terminal window (set to `false` for seamless in-UI streaming) |
+| `AGY_TERMINAL_EMULATOR` | *Empty* | Optional custom terminal emulator binary when `AGY_SPAWN_TERMINAL=true` |
 | `AGY_UI_MODE` | `print` | Antigravity output mode (`print` for headless stream capture, `interactive` for TUI) |
 | `PROJECTS_ROOT` | `~/projects` | Parent directory scanned for software projects and repositories |
 | `DEBUG_MODE` | `false` | Enable verbose execution timing on responses by default |
+| `ALLOWED_PHONE_NUMBERS` | *Empty* | Optional comma-separated allowed phone numbers for the archived WhatsApp bridge |
 
 ---
 
